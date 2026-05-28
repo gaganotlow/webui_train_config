@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>训练管理中心</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+
+        .header { background: #1e293b; border-bottom: 1px solid #334155; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+        .header h1 { font-size: 20px; font-weight: 600; color: #38bdf8; }
+        .header .status { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #94a3b8; }
+
+        .app-layout { display: flex; height: calc(100vh - 49px); }
+
+        .sidebar { width: 180px; background: #1e293b; border-right: 1px solid #334155; display: flex; flex-direction: column; padding: 12px 0; flex-shrink: 0; }
+        .sidebar-section { padding: 8px 16px 4px; font-size: 11px; color: #475569; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+        .sidebar-item { padding: 8px 16px; font-size: 13px; color: #94a3b8; cursor: pointer; transition: all 0.15s; border-left: 3px solid transparent; }
+        .sidebar-item:hover { color: #e2e8f0; background: #0f172a; }
+        .sidebar-item.active { color: #38bdf8; background: #0f172a; border-left-color: #38bdf8; }
+        .sidebar-item.disabled { color: #334155; cursor: not-allowed; }
+
+        .content-area { flex: 1; overflow: hidden; }
+
+        .main { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: 100%; }
+
+        .panel { border-right: 1px solid #334155; display: flex; flex-direction: column; }
+        .panel:last-child { border-right: none; }
+        .panel-header { background: #1e293b; padding: 12px 16px; border-bottom: 1px solid #334155; font-weight: 600; font-size: 14px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; display: flex; justify-content: space-between; align-items: center; }
+        .panel-body { flex: 1; overflow-y: auto; padding: 16px; }
+
+        .section { margin-bottom: 20px; }
+        .section-title { font-size: 13px; font-weight: 600; color: #64748b; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+        .form-row.single { grid-template-columns: 1fr; }
+        .form-group { display: flex; flex-direction: column; gap: 4px; }
+        .form-group label { font-size: 12px; color: #94a3b8; font-weight: 500; }
+        .form-group input, .form-group select, .form-group textarea {
+            background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 8px 12px;
+            color: #e2e8f0; font-size: 13px; outline: none; transition: border-color 0.2s;
+        }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: #38bdf8; }
+        .form-group textarea { resize: vertical; min-height: 60px; font-family: monospace; }
+
+        .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s; }
+        .btn-primary { background: #38bdf8; color: #0f172a; }
+        .btn-primary:hover { background: #7dd3fc; }
+        .btn-primary:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+        .btn-danger { background: #ef4444; color: white; }
+        .btn-danger:hover { background: #f87171; }
+        .btn-danger:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+        .btn-secondary { background: #334155; color: #e2e8f0; }
+        .btn-secondary:hover { background: #475569; }
+        .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+        .btn-group { display: flex; gap: 8px; }
+
+        .log-container { background: #0f172a; border: 1px solid #334155; border-radius: 6px; font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 12px; line-height: 1.6; height: 400px; overflow-y: auto; padding: 12px; }
+        .log-line { white-space: pre-wrap; word-break: break-all; }
+        .log-line.error { color: #ef4444; }
+        .log-line.warn { color: #f59e0b; }
+        .log-line.info { color: #38bdf8; }
+
+        .task-list { display: flex; flex-direction: column; gap: 8px; }
+        .task-card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 12px; cursor: pointer; transition: all 0.2s; }
+        .task-card:hover { border-color: #38bdf8; }
+        .task-card.active { border-color: #38bdf8; background: #1e3a5f; }
+        .task-card .task-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+        .task-card .task-id { font-family: monospace; font-size: 12px; color: #38bdf8; }
+        .task-card .task-status { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+        .task-card .task-status.pending { background: #334155; color: #94a3b8; }
+        .task-card .task-status.running { background: #1d4ed8; color: #93c5fd; }
+        .task-card .task-status.completed { background: #166534; color: #86efac; }
+        .task-card .task-status.failed { background: #991b1b; color: #fca5a5; }
+        .task-card .task-status.stopped { background: #854d0e; color: #fde68a; }
+        .task-card .task-info { font-size: 12px; color: #64748b; }
+
+        .script-preview { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 12px; font-family: monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; max-height: 200px; overflow-y: auto; color: #a5f3fc; }
+
+        .tabs { display: flex; gap: 0; border-bottom: 1px solid #334155; }
+        .tab { padding: 10px 16px; cursor: pointer; font-size: 13px; color: #64748b; border-bottom: 2px solid transparent; transition: all 0.2s; }
+        .tab:hover { color: #94a3b8; }
+        .tab.active { color: #38bdf8; border-bottom-color: #38bdf8; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+        .badge-blue { background: #1e3a5f; color: #93c5fd; }
+
+        .empty-state { text-align: center; padding: 40px 20px; color: #475569; }
+        .empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>训练管理中心</h1>
+        <div class="status">
+            <span id="statusDot" style="width:8px;height:8px;border-radius:50%;background:#22c55e;"></span>
+            <span id="statusText">就绪</span>
+        </div>
+    </div>
+
+    <div class="app-layout">
+        <div class="sidebar">
+            <div class="sidebar-section">训练管理</div>
+            <div class="sidebar-item active" data-page="yolo" onclick="switchPage('yolo')">YOLO</div>
+            <div class="sidebar-item" data-page="stereo" onclick="switchPage('stereo')">OpenStereo</div>
+            <div class="sidebar-section" style="margin-top:16px;">数据集管理</div>
+        </div>
+
+        <div class="content-area">
+
+    <div id="yolo-panel" class="main">
+        <!-- 左侧：配置面板 -->
+        <div class="panel">
+            <div class="panel-header">
+                <span>训练配置</span>
+                <button class="btn btn-sm btn-secondary" onclick="previewScript()">预览脚本</button>
+            </div>
+            <div class="panel-body">
+                <div class="tabs">
+                    <div class="tab active" data-tab="basic">基础配置</div>
+                    <div class="tab" data-tab="advanced">高级参数</div>
+                    <div class="tab" data-tab="dataset">数据集</div>
+                </div>
+
+                <!-- 基础配置 -->
+                <div id="tab-basic" class="tab-content active">
+                    <div class="section">
+                        <div class="section-title">运行环境</div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>项目路径</label>
+                                <div style="display:flex;gap:8px;">
+                                    <input type="text" id="projectPath" placeholder="/path/to/ultralytics" style="flex:1;">
+                                    <button class="btn btn-sm btn-secondary" onclick="switchProject()">切换</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>训练环境</label>
+                                <select id="trainEnv"></select>
+                            </div>
+                        </div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>基于已有训练脚本</label>
+                                <select id="trainScript" onchange="loadTrainScriptDefaults()">
+                                    <option value="">不基于已有脚本</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>保存为新训练脚本（可选）</label>
+                                <input type="text" id="outputScriptName" placeholder="例如 train_ns_webui.py；留空则使用临时脚本">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">模型选择</div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>模型版本</label>
+                                <select id="modelVersion" onchange="updateModelOptions()">
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>任务类型</label>
+                                <select id="taskType" onchange="updateModelOptions()">
+                                    <option value="seg">分割 (Segment)</option>
+                                    <option value="det">检测 (Detect)</option>
+                                    <option value="cls">分类 (Classify)</option>
+                                    <option value="pose">姿态 (Pose)</option>
+                                    <option value="obb">旋转框 (OBB)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>模型配置文件</label>
+                                <select id="modelYaml"></select>
+                            </div>
+                            <div class="form-group">
+                                <label>预训练权重</label>
+                                <select id="pretrained">
+                                    <option value="">无 (从头训练)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">数据集</div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>数据集配置</label>
+                                <select id="dataYaml"></select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">训练参数</div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>图像尺寸</label>
+                                <input type="number" id="imgsz" value="640" step="32" min="32">
+                            </div>
+                            <div class="form-group">
+                                <label>训练轮数 (epochs)</label>
+                                <input type="number" id="epochs" value="100" min="1">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>批次大小 (batch)</label>
+                                <input type="number" id="batch" value="16" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label>工作线程数 (workers)</label>
+                                <input type="number" id="workers" value="8" min="0">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>GPU 设备</label>
+                                <input type="text" id="device" value="0" placeholder="如: 0 或 0,1,2,3">
+                            </div>
+                            <div class="form-group">
+                                <label>实验名称</label>
+                                <input type="text" id="expName" value="exp">
+                            </div>
+                        </div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>项目保存路径</label>
+                                <input type="text" id="project" value="runs/train">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 高级参数 -->
+                <div id="tab-advanced" class="tab-content">
+                    <div class="section">
+                        <div class="section-title">优化器</div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>优化器</label>
+                                <select id="optimizer">
+                                    <option value="">自动 (auto)</option>
+                                    <option value="SGD">SGD</option>
+                                    <option value="Adam">Adam</option>
+                                    <option value="AdamW">AdamW</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>初始学习率 (lr0)</label>
+                                <input type="number" id="lr0" step="0.001" placeholder="0.01">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>最终学习率因子 (lrf)</label>
+                                <input type="number" id="lrf" step="0.001" placeholder="0.01">
+                            </div>
+                            <div class="form-group">
+                                <label>动量 (momentum)</label>
+                                <input type="number" id="momentum" step="0.001" placeholder="0.937">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>权重衰减 (weight_decay)</label>
+                                <input type="number" id="weight_decay" step="0.0001" placeholder="0.0005">
+                            </div>
+                            <div class="form-group">
+                                <label>早停轮数 (patience)</label>
+                                <input type="number" id="patience" placeholder="100">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">损失函数权重</div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>box 损失权重</label>
+                                <input type="number" id="box" step="0.1" placeholder="7.5">
+                            </div>
+                            <div class="form-group">
+                                <label>cls 损失权重</label>
+                                <input type="number" id="cls" step="0.1" placeholder="0.5">
+                            </div>
+                        </div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>dfl 损失权重</label>
+                                <input type="number" id="dfl" step="0.1" placeholder="1.5">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">训练策略</div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label style="display:flex;align-items:center;gap:8px;">
+                                    <input type="checkbox" id="amp" checked> 混合精度 (AMP)
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label style="display:flex;align-items:center;gap:8px;">
+                                    <input type="checkbox" id="cache"> 缓存数据集
+                                </label>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label style="display:flex;align-items:center;gap:8px;">
+                                    <input type="checkbox" id="deterministic"> 确定性训练
+                                </label>
+                            </div>
+                            <div class="form-group">
+                                <label style="display:flex;align-items:center;gap:8px;">
+                                    <input type="checkbox" id="cos_lr"> 余弦学习率
+                                </label>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>关闭马赛克增强轮数</label>
+                                <input type="number" id="close_mosaic" placeholder="10">
+                            </div>
+                            <div class="form-group">
+                                <label>Dropout</label>
+                                <input type="number" id="dropout" step="0.01" placeholder="0.0">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>随机种子</label>
+                                <input type="number" id="seed" placeholder="0">
+                            </div>
+                            <div class="form-group">
+                                <label>保存间隔 (save_period)</label>
+                                <input type="number" id="save_period" placeholder="-1 (仅保存最佳)">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 数据集配置 -->
+                <div id="tab-dataset" class="tab-content">
+                    <div class="section">
+                        <div class="section-title">数据集编辑</div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>选择数据集</label>
+                                <select id="datasetEdit" onchange="loadDatasetEdit()">
+                                    <option value="">请选择...</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>数据集根目录 (path)</label>
+                                <input type="text" id="dsPath">
+                            </div>
+                        </div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>训练集列表 (每行一个)</label>
+                                <textarea id="dsTrain" rows="3" placeholder="train.txt"></textarea>
+                            </div>
+                        </div>
+                        <div class="form-row single">
+                            <div class="form-group">
+                                <label>验证集列表 (每行一个)</label>
+                                <textarea id="dsVal" rows="3" placeholder="val.txt"></textarea>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>类别数量 (nc)</label>
+                                <input type="number" id="dsNc" min="1">
+                            </div>
+                            <div class="form-group">
+                                <label>类别名称 (逗号分隔)</label>
+                                <input type="text" id="dsNames" placeholder="class1,class2">
+                            </div>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn btn-secondary" onclick="loadDatasetEdit()">重新加载</button>
+                            <button class="btn btn-primary" onclick="saveDataset()">保存数据集</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 脚本预览 -->
+                <div id="scriptPreview" class="hidden" style="margin-top:16px;">
+                    <div class="section-title">生成的训练脚本</div>
+                    <div class="script-preview" id="scriptContent"></div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div style="margin-top:20px;padding-top:16px;border-top:1px solid #334155;">
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="btnStart" onclick="startTraining()" style="flex:1;">启动训练</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：日志和任务 -->
+        <div class="panel">
+            <div class="panel-header">
+                <span>训练监控</span>
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-danger" id="btnStop" onclick="stopTraining()" disabled>停止</button>
+                </div>
+            </div>
+            <div class="panel-body" style="display:flex;flex-direction:column;gap:16px;">
+                <!-- 任务列表 -->
+                <div>
+                    <div class="section-title">任务列表</div>
+                    <div class="task-list" id="taskList">
+                        <div class="empty-state">
+                            <div>暂无训练任务</div>
+                            <div style="font-size:12px;margin-top:4px;">配置参数后点击"启动训练"</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 训练进度 -->
+                <div id="progressSection" class="hidden">
+                    <div class="section-title">训练进度</div>
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <div style="flex:1;background:#1e293b;border-radius:4px;height:20px;overflow:hidden;border:1px solid #334155;">
+                            <div id="progressBar" style="height:100%;background:linear-gradient(90deg,#38bdf8,#818cf8);width:0%;transition:width 0.3s;"></div>
+                        </div>
+                        <span id="progressText" style="font-size:12px;color:#94a3b8;white-space:nowrap;">0/0</span>
+                    </div>
+                </div>
+
+                <!-- 日志输出 -->
+                <div style="flex:1;display:flex;flex-direction:column;min-height:0;">
+                    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
+                        <span>训练日志</span>
+                        <span id="logCount" class="badge badge-blue">0 行</span>
+                    </div>
+                    <div class="log-container" id="logContainer">
+                        <div class="empty-state">
+                            <div>等待训练开始...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OpenStereo 面板 -->
+    <div id="stereo-panel" class="main hidden">
+        <div class="panel">
+            <div class="panel-header">
+                <span>OpenStereo 训练配置</span>
+            </div>
+            <div class="panel-body">
+                <div class="section">
+                    <div class="section-title">运行环境</div>
+                    <div class="form-row single">
+                        <div class="form-group">
+                            <label>训练环境</label>
+                            <select id="stereoTrainEnv"></select>
+                        </div>
+                    </div>
+                </div>
+                <div class="section">
+                    <div class="section-title">配置文件</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>模型</label>
+                            <select id="stereoModel" onchange="updateStereoConfigs()"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>配置 (YAML)</label>
+                            <select id="stereoCfgFile"></select>
+                        </div>
+                    </div>
+                </div>
+                <div class="section">
+                    <div class="section-title">训练参数</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>实验标签 (extra_tag)</label>
+                            <input type="text" id="stereoExtraTag" placeholder="default">
+                        </div>
+                        <div class="form-group">
+                            <label>GPU 设备</label>
+                            <input type="text" id="stereoDevice" value="0" placeholder="0 或 0,1">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Workers</label>
+                            <input type="number" id="stereoWorkers" value="8">
+                        </div>
+                        <div class="form-group">
+                            <label>分布式训练</label>
+                            <div style="padding-top:4px;"><input type="checkbox" id="stereoDistMode"> <span style="font-size:12px;color:#94a3b8;">启用 torchrun DDP</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top:20px;padding-top:16px;border-top:1px solid #334155;">
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="btnStereoStart" onclick="startStereoTraining()" style="flex:1;">启动训练</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <span>训练监控</span>
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-danger" id="btnStereoStop" onclick="stopStereoTraining()" disabled>停止</button>
+                </div>
+            </div>
+            <div class="panel-body" style="display:flex;flex-direction:column;gap:16px;">
+                <div>
+                    <div class="section-title">任务列表</div>
+                    <div class="task-list" id="stereoTaskList">
+                        <div class="empty-state"><div>暂无训练任务</div></div>
+                    </div>
+                </div>
+
+                <div id="stereoProgressSection" class="hidden">
+                    <div class="section-title">训练进度</div>
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <div style="flex:1;background:#1e293b;border-radius:4px;height:20px;overflow:hidden;border:1px solid #334155;">
+                            <div id="stereoProgressBar" style="height:100%;background:linear-gradient(90deg,#38bdf8,#818cf8);width:0%;transition:width 0.3s;"></div>
+                        </div>
+                        <span id="stereoProgressText" style="font-size:12px;color:#94a3b8;white-space:nowrap;">0/0</span>
+                    </div>
+                </div>
+
+                <div style="flex:1;display:flex;flex-direction:column;min-height:0;">
+                    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
+                        <span>训练日志</span>
+                        <span id="stereoLogCount" class="badge badge-blue">0 行</span>
+                    </div>
+                    <div class="log-container" id="stereoLogContainer">
+                        <div class="empty-state"><div>等待训练开始...</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        </div><!-- content-area -->
+    </div><!-- app-layout -->
+
+    <script>
+        // ============ 全局状态 ============
+        let modelsData = null;
+        let environmentsData = null;
+        let trainScripts = [];
+        let datasetsList = [];
+        let currentTaskId = null;
+        let ws = null;
+
+        // 训练进度追踪
+        const MAX_LOG_LINES = 500;
+        let trainProgress = { current: 0, total: 0 };
+
+        // ============ 初始化 ============
+        async function init() {
+            await loadProjects();
+            await Promise.all([loadEnvironments(), loadTrainScripts(), loadModels(), loadDatasets()]);
+            updateModelOptions();
+            setupTabs();
+        }
+
+        async function loadProjects() {
+            const res = await fetch('/api/projects');
+            const data = await res.json();
+            document.getElementById('projectPath').value = data.current_path;
+        }
+
+        async function switchProject() {
+            const path = document.getElementById('projectPath').value.trim();
+            if (!path) return;
+            const res = await fetch('/api/projects', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path }),
+            });
+            const data = await res.json();
+            if (data.error) { alert(data.error); return; }
+            await Promise.all([loadTrainScripts(), loadModels(), loadDatasets()]);
+            updateModelOptions();
+        }
+
+        async function loadEnvironments() {
+            const res = await fetch('/api/environments');
+            environmentsData = await res.json();
+            updateEnvironmentSelect();
+        }
+
+        function updateEnvironmentSelect() {
+            const select = document.getElementById('trainEnv');
+            const environments = environmentsData?.environments || {};
+            select.innerHTML = Object.entries(environments)
+                .map(([key, item]) => `<option value="${key}">${item.label} - ${item.command}</option>`)
+                .join('');
+            select.value = environmentsData?.default || Object.keys(environments)[0] || '';
+        }
+
+        async function loadTrainScripts() {
+            const res = await fetch('/api/train/scripts');
+            const data = await res.json();
+            trainScripts = data.scripts || [];
+            updateTrainScriptSelect();
+        }
+
+        function updateTrainScriptSelect() {
+            const select = document.getElementById('trainScript');
+            select.innerHTML = '<option value="">不基于已有脚本</option>' +
+                trainScripts.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+        }
+
+        async function loadTrainScriptDefaults() {
+            const scriptName = document.getElementById('trainScript').value;
+            if (!scriptName) return;
+            const res = await fetch(`/api/train/scripts/${scriptName}`);
+            const config = await res.json();
+            applyConfig(config);
+        }
+
+        function setSelectValue(select, value) {
+            if (value === undefined || value === null || value === '') return;
+            if (![...select.options].some(option => option.value === String(value))) {
+                select.add(new Option(value, value));
+            }
+            select.value = value;
+        }
+
+        function inferModelControls(modelYaml) {
+            if (!modelYaml) return;
+            const version = modelYaml.includes('26') ? 'YOLO26' : modelYaml.includes('11') ? 'YOLO11' : null;
+            const task = modelYaml.includes('-seg') ? 'seg'
+                : modelYaml.includes('-cls') ? 'cls'
+                : modelYaml.includes('-pose') ? 'pose'
+                : modelYaml.includes('-obb') ? 'obb'
+                : 'det';
+            if (version) document.getElementById('modelVersion').value = version;
+            document.getElementById('taskType').value = task;
+            updateModelOptions(modelYaml);
+        }
+
+        function applyConfig(config) {
+            if (config.model_yaml) inferModelControls(config.model_yaml);
+            const values = {
+                pretrained: config.pretrained,
+                dataYaml: config.data_yaml,
+                imgsz: config.imgsz,
+                epochs: config.epochs,
+                batch: config.batch,
+                workers: config.workers,
+                device: config.device,
+                project: config.project,
+                expName: config.name,
+                optimizer: config.optimizer,
+                lr0: config.lr0,
+                lrf: config.lrf,
+                momentum: config.momentum,
+                weight_decay: config.weight_decay,
+                patience: config.patience,
+                box: config.box,
+                cls: config.cls,
+                dfl: config.dfl,
+                close_mosaic: config.close_mosaic,
+                dropout: config.dropout,
+                seed: config.seed,
+                save_period: config.save_period,
+            };
+            Object.entries(values).forEach(([id, value]) => {
+                if (value === undefined || value === null) return;
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (el.tagName === 'SELECT') {
+                    setSelectValue(el, value);
+                } else {
+                    el.value = value;
+                }
+            });
+            ['amp', 'cache', 'deterministic', 'cos_lr'].forEach(id => {
+                if (typeof config[id] === 'boolean') {
+                    const el = document.getElementById(id);
+                    if (el) el.checked = config[id];
+                }
+            });
+        }
+
+        async function loadModels() {
+            const res = await fetch('/api/models');
+            modelsData = await res.json();
+            const versionSelect = document.getElementById('modelVersion');
+            const versions = Object.keys(modelsData?.configs || {});
+            versionSelect.innerHTML = versions.map(v => `<option value="${v}">${v}</option>`).join('');
+            updatePretrainedOptions();
+        }
+
+        async function loadDatasets() {
+            const res = await fetch('/api/datasets');
+            const data = await res.json();
+            datasetsList = data.datasets;
+            updateDatasetSelect();
+        }
+
+        // ============ 模型配置 ============
+        function updateModelOptions(selectedValue = null) {
+            const version = document.getElementById('modelVersion').value;
+            const task = document.getElementById('taskType').value;
+            const select = document.getElementById('modelYaml');
+
+            const configs = modelsData?.configs?.[version]?.[task] || [];
+            select.innerHTML = configs.map(c => `<option value="${c}">${c}</option>`).join('');
+            if (selectedValue) setSelectValue(select, selectedValue);
+
+            updatePretrainedOptions();
+        }
+
+        function updatePretrainedOptions() {
+            const select = document.getElementById('pretrained');
+            const weights = modelsData?.pretrained || {};
+            select.innerHTML = '<option value="">无 (从头训练)</option>';
+            for (const [name, path] of Object.entries(weights)) {
+                select.innerHTML += `<option value="${name}">${name}</option>`;
+            }
+        }
+
+        // ============ 数据集配置 ============
+        function updateDatasetSelect() {
+            const selects = ['dataYaml', 'datasetEdit'];
+            selects.forEach(id => {
+                const el = document.getElementById(id);
+                el.innerHTML = '<option value="">请选择...</option>' +
+                    datasetsList.map(d => `<option value="${d.name}.yaml">${d.name} (nc=${d.nc})</option>`).join('');
+            });
+        }
+
+        async function loadDatasetEdit() {
+            const name = document.getElementById('datasetEdit').value;
+            if (!name) return;
+
+            const res = await fetch(`/api/datasets/${name.replace('.yaml', '')}`);
+            const data = await res.json();
+
+            document.getElementById('dsPath').value = data.path || '';
+            document.getElementById('dsTrain').value = (data.train || []).join('\n');
+            document.getElementById('dsVal').value = (data.val || []).join('\n');
+            document.getElementById('dsNc').value = data.nc || 0;
+            document.getElementById('dsNames').value = (data.names || []).join(',');
+        }
+
+        async function saveDataset() {
+            const name = document.getElementById('datasetEdit').value;
+            if (!name) return alert('请先选择数据集');
+
+            const config = {
+                name: name.replace('.yaml', ''),
+                path: document.getElementById('dsPath').value,
+                train: document.getElementById('dsTrain').value.split('\n').filter(Boolean),
+                val: document.getElementById('dsVal').value.split('\n').filter(Boolean),
+                nc: parseInt(document.getElementById('dsNc').value) || 0,
+                names: document.getElementById('dsNames').value.split(',').map(s => s.trim()).filter(Boolean),
+            };
+
+            const res = await fetch(`/api/datasets/${config.name}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(config),
+            });
+
+            if (res.ok) {
+                alert('数据集配置已保存');
+                await loadDatasets();
+            }
+        }
+
+        // ============ Tab 切换 ============
+        function setupTabs() {
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+                });
+            });
+        }
+
+        // ============ 收集配置 ============
+        function collectConfig() {
+            const outputScriptName = document.getElementById('outputScriptName').value.trim();
+            const config = {
+                train_env: document.getElementById('trainEnv').value,
+                output_script_name: outputScriptName,
+                keep_script: Boolean(outputScriptName),
+                model_yaml: document.getElementById('modelYaml').value,
+                pretrained: document.getElementById('pretrained').value,
+                data_yaml: document.getElementById('dataYaml').value,
+                imgsz: parseInt(document.getElementById('imgsz').value) || 640,
+                epochs: parseInt(document.getElementById('epochs').value) || 100,
+                batch: parseInt(document.getElementById('batch').value) || 16,
+                workers: parseInt(document.getElementById('workers').value) || 8,
+                device: document.getElementById('device').value || '0',
+                project: document.getElementById('project').value || 'runs/train',
+                name: document.getElementById('expName').value || 'exp',
+            };
+
+            // 高级参数（仅在有值时添加）
+            const optionalFields = [
+                'optimizer', 'lr0', 'lrf', 'momentum', 'weight_decay',
+                'patience', 'box', 'cls', 'dfl', 'close_mosaic',
+                'dropout', 'seed', 'save_period',
+            ];
+            optionalFields.forEach(field => {
+                const el = document.getElementById(field);
+                if (el && el.value !== '') {
+                    config[field] = isNaN(el.value) ? el.value : parseFloat(el.value);
+                }
+            });
+
+            // 布尔参数
+            ['amp', 'cache', 'deterministic', 'cos_lr'].forEach(field => {
+                const el = document.getElementById(field);
+                if (el) config[field] = el.checked;
+            });
+
+            return config;
+        }
+
+        // ============ 预览脚本 ============
+        async function previewScript() {
+            const config = collectConfig();
+            const res = await fetch('/api/train/preview', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(config),
+            });
+            const data = await res.json();
+
+            document.getElementById('scriptContent').textContent = data.script;
+            document.getElementById('scriptPreview').classList.remove('hidden');
+        }
+
+        // ============ 训练控制 ============
+        async function startTraining() {
+            const config = collectConfig();
+
+            if (!config.data_yaml) {
+                alert('请选择数据集');
+                return;
+            }
+
+            const btn = document.getElementById('btnStart');
+            btn.disabled = true;
+            btn.textContent = '启动中...';
+
+            try {
+                const res = await fetch('/api/train/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config),
+                });
+                const data = await res.json();
+                currentTaskId = data.task_id;
+
+                // 连接 WebSocket 接收日志
+                connectLogStream(currentTaskId);
+
+                // 更新 UI
+                document.getElementById('btnStop').disabled = false;
+                updateStatus('running', '训练中...');
+
+            } catch (err) {
+                alert('启动失败: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '启动训练';
+            }
+        }
+
+        async function stopTraining() {
+            if (!currentTaskId) return;
+
+            if (!confirm('确定要停止当前训练吗？')) return;
+
+            await fetch(`/api/train/${currentTaskId}/stop`, { method: 'POST' });
+            document.getElementById('btnStop').disabled = true;
+            updateStatus('stopped', '已停止');
+        }
+
+        // ============ WebSocket 日志 ============
+        function connectLogStream(taskId) {
+            if (ws) ws.close();
+
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${location.host}/ws/logs/${taskId}`);
+
+            const logContainer = document.getElementById('logContainer');
+            logContainer.innerHTML = '';
+
+            // 重置进度状态
+            trainProgress = { current: 0, total: 0 };
+            document.getElementById('progressSection').classList.add('hidden');
+
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+
+                if (msg.type === 'log') {
+                    appendLog(msg.data);
+                } else if (msg.type === 'status') {
+                    updateStatus(msg.data, getStatusText(msg.data));
+                    document.getElementById('btnStop').disabled = true;
+                }
+            };
+
+            ws.onclose = () => {
+                console.log('Log stream closed');
+            };
+        }
+
+        function appendLog(text) {
+            const logContainer = document.getElementById('logContainer');
+            const line = document.createElement('div');
+            line.className = 'log-line';
+
+            if (text.includes('ERROR') || text.includes('error') || text.includes('Traceback')) {
+                line.classList.add('error');
+            } else if (text.includes('WARNING') || text.includes('warn')) {
+                line.classList.add('warn');
+            } else if (text.includes('Epoch') || text.includes('lr:') || text.includes('loss:')) {
+                line.classList.add('info');
+            }
+
+            line.textContent = text;
+            logContainer.appendChild(line);
+
+            // 限制 DOM 节点数量
+            while (logContainer.children.length > MAX_LOG_LINES) {
+                logContainer.removeChild(logContainer.firstChild);
+            }
+
+            logContainer.scrollTop = logContainer.scrollHeight;
+
+            const count = logContainer.querySelectorAll('.log-line').length;
+            document.getElementById('logCount').textContent = `${count} 行`;
+
+            // 解析训练进度
+            parseTrainProgress(text);
+        }
+
+        function parseTrainProgress(text) {
+            const epochMatch = text.match(/(\d+)\/(\d+)/);
+            if (!epochMatch) return;
+
+            const current = parseInt(epochMatch[1]);
+            const total = parseInt(epochMatch[2]);
+
+            if (total < 5 || current > total) return;
+
+            // 确认是训练行（包含浮点数 loss 值）
+            const nums = text.trim().split(/\s+/);
+            if (nums.filter(n => /^\d+\.\d+$/.test(n)).length >= 2) {
+                trainProgress = { current, total };
+                document.getElementById('progressSection').classList.remove('hidden');
+                document.getElementById('progressBar').style.width = `${(current / total * 100).toFixed(1)}%`;
+                document.getElementById('progressText').textContent = `Epoch ${current}/${total}`;
+            }
+        }
+
+        // ============ 任务列表 ============
+        async function refreshTasks() {
+            const res = await fetch('/api/train/tasks');
+            const data = await res.json();
+            renderTaskList(data.tasks);
+        }
+
+        function renderTaskList(tasks) {
+            const container = document.getElementById('taskList');
+
+            if (!tasks.length) {
+                container.innerHTML = '<div class="empty-state"><div>暂无训练任务</div></div>';
+                return;
+            }
+
+            container.innerHTML = tasks.map(t => `
+                <div class="task-card ${t.id === currentTaskId ? 'active' : ''}" onclick="selectTask('${t.id}')">
+                    <div class="task-header">
+                        <span class="task-id">#${t.id}</span>
+                        <span class="task-status ${t.status}">${getStatusText(t.status)}</span>
+                    </div>
+                    <div class="task-info">
+                        ${t.config.model_yaml} | ${t.config.data_yaml} | ${t.config.epochs} epochs
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function selectTask(taskId) {
+            currentTaskId = taskId;
+            refreshTasks();
+
+            // 重置进度状态
+            trainProgress = { current: 0, total: 0 };
+            document.getElementById('progressSection').classList.add('hidden');
+
+            // 加载该任务的日志
+            const res = await fetch(`/api/train/${taskId}/logs`);
+            const data = await res.json();
+
+            const logContainer = document.getElementById('logContainer');
+            logContainer.innerHTML = '';
+            data.logs.forEach(line => appendLog(line));
+
+            // 如果任务还在运行，连接 WebSocket
+            const taskRes = await fetch(`/api/train/${taskId}`);
+            const task = await taskRes.json();
+            if (task.status === 'running') {
+                connectLogStream(taskId);
+                document.getElementById('btnStop').disabled = false;
+                updateStatus('running', '训练中...');
+            } else {
+                document.getElementById('btnStop').disabled = true;
+                updateStatus(task.status, getStatusText(task.status));
+            }
+        }
+
+        // ============ 工具函数 ============
+        function updateStatus(status, text) {
+            const dot = document.getElementById('statusDot');
+            const colors = {
+                pending: '#94a3b8',
+                running: '#3b82f6',
+                completed: '#22c55e',
+                failed: '#ef4444',
+                stopped: '#f59e0b',
+            };
+            dot.style.background = colors[status] || '#94a3b8';
+            document.getElementById('statusText').textContent = text;
+        }
+
+        function getStatusText(status) {
+            const texts = {
+                pending: '等待中',
+                running: '训练中',
+                completed: '已完成',
+                failed: '失败',
+                stopped: '已停止',
+            };
+            return texts[status] || status;
+        }
+
+        // 定期刷新任务列表
+        setInterval(refreshTasks, 5000);
+        setInterval(refreshStereoTasks, 5000);
+
+        // ============ 页面切换 ============
+        let currentProject = 'yolo';
+
+        function switchPage(page) {
+            currentProject = page;
+            document.querySelectorAll('.sidebar-item[data-page]').forEach(el => el.classList.toggle('active', el.dataset.page === page));
+            document.getElementById('yolo-panel').classList.toggle('hidden', page !== 'yolo');
+            document.getElementById('stereo-panel').classList.toggle('hidden', page !== 'stereo');
+        }
+
+        // ============ OpenStereo ============
+        let stereoCurrentTaskId = null;
+        let stereoWs = null;
+
+        let stereoConfigsData = {};
+
+        async function loadStereoEnvironments() {
+            const res = await fetch('/api/stereo/environments');
+            const data = await res.json();
+            const sel = document.getElementById('stereoTrainEnv');
+            sel.innerHTML = Object.entries(data.environments)
+                .map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+            sel.value = Object.keys(data.environments).find(k => k === 'openstereo') || Object.keys(data.environments)[0] || '';
+        }
+
+        async function loadStereoConfigs() {
+            const res = await fetch('/api/stereo/configs');
+            const data = await res.json();
+            stereoConfigsData = data.configs;
+            const modelSel = document.getElementById('stereoModel');
+            modelSel.innerHTML = Object.keys(stereoConfigsData).map(m => `<option value="${m}">${m}</option>`).join('');
+            updateStereoConfigs();
+        }
+
+        function updateStereoConfigs() {
+            const model = document.getElementById('stereoModel').value;
+            const cfgs = stereoConfigsData[model] || [];
+            const sel = document.getElementById('stereoCfgFile');
+            sel.innerHTML = cfgs.map(c => `<option value="cfgs/${model}/${c}">${c}</option>`).join('');
+        }
+
+        async function startStereoTraining() {
+            const config = {
+                train_env: document.getElementById('stereoTrainEnv').value,
+                cfg_file: document.getElementById('stereoCfgFile').value,
+                extra_tag: document.getElementById('stereoExtraTag').value || 'default',
+                device: document.getElementById('stereoDevice').value || '0',
+                workers: parseInt(document.getElementById('stereoWorkers').value) || 8,
+                dist_mode: document.getElementById('stereoDistMode').checked,
+            };
+
+            const btn = document.getElementById('btnStereoStart');
+            btn.disabled = true;
+            btn.textContent = '启动中...';
+
+            try {
+                const res = await fetch('/api/stereo/train/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config),
+                });
+                const data = await res.json();
+                stereoCurrentTaskId = data.task_id;
+                connectStereoLogStream(stereoCurrentTaskId);
+                document.getElementById('btnStereoStop').disabled = false;
+                updateStatus('running', '训练中...');
+            } catch (err) {
+                alert('启动失败: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '启动训练';
+            }
+        }
+
+        async function stopStereoTraining() {
+            if (!stereoCurrentTaskId) return;
+            if (!confirm('确定要停止当前训练吗？')) return;
+            await fetch(`/api/stereo/train/${stereoCurrentTaskId}/stop`, { method: 'POST' });
+            document.getElementById('btnStereoStop').disabled = true;
+            updateStatus('stopped', '已停止');
+        }
+
+        function connectStereoLogStream(taskId) {
+            if (stereoWs) stereoWs.close();
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            stereoWs = new WebSocket(`${protocol}//${location.host}/ws/logs/${taskId}`);
+
+            const logContainer = document.getElementById('stereoLogContainer');
+            logContainer.innerHTML = '';
+            document.getElementById('stereoProgressSection').classList.add('hidden');
+
+            stereoWs.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'log') {
+                    appendStereoLog(msg.data);
+                } else if (msg.type === 'status') {
+                    updateStatus(msg.data, getStatusText(msg.data));
+                    document.getElementById('btnStereoStop').disabled = true;
+                }
+            };
+        }
+
+        function appendStereoLog(text) {
+            const logContainer = document.getElementById('stereoLogContainer');
+            const line = document.createElement('div');
+            line.className = 'log-line';
+            if (text.includes('ERROR') || text.includes('Traceback')) line.classList.add('error');
+            else if (text.includes('WARNING')) line.classList.add('warn');
+            else if (text.includes('Epoch') || text.includes('epoch')) line.classList.add('info');
+
+            line.textContent = text;
+            logContainer.appendChild(line);
+            while (logContainer.children.length > MAX_LOG_LINES) logContainer.removeChild(logContainer.firstChild);
+            logContainer.scrollTop = logContainer.scrollHeight;
+            document.getElementById('stereoLogCount').textContent = `${logContainer.querySelectorAll('.log-line').length} 行`;
+
+            // 解析 OpenStereo 进度: "Epoch [X/Y]" 或 "epoch X/Y"
+            const m = text.match(/[Ee]poch\s*\[?(\d+)\/(\d+)\]?/);
+            if (m) {
+                const cur = parseInt(m[1]), tot = parseInt(m[2]);
+                document.getElementById('stereoProgressSection').classList.remove('hidden');
+                document.getElementById('stereoProgressBar').style.width = `${(cur / tot * 100).toFixed(1)}%`;
+                document.getElementById('stereoProgressText').textContent = `Epoch ${cur}/${tot}`;
+            }
+        }
+
+        async function refreshStereoTasks() {
+            if (currentProject !== 'stereo') return;
+            const res = await fetch('/api/stereo/train/tasks');
+            const data = await res.json();
+            const container = document.getElementById('stereoTaskList');
+            if (!data.tasks.length) {
+                container.innerHTML = '<div class="empty-state"><div>暂无训练任务</div></div>';
+                return;
+            }
+            container.innerHTML = data.tasks.map(t => `
+                <div class="task-card ${t.id === stereoCurrentTaskId ? 'active' : ''}" onclick="selectStereoTask('${t.id}')">
+                    <div class="task-header">
+                        <span class="task-id">#${t.id}</span>
+                        <span class="task-status ${t.status}">${getStatusText(t.status)}</span>
+                    </div>
+                    <div class="task-info">${t.config.cfg_file} | ${t.config.extra_tag}</div>
+                </div>
+            `).join('');
+        }
+
+        async function selectStereoTask(taskId) {
+            stereoCurrentTaskId = taskId;
+            refreshStereoTasks();
+
+            const res = await fetch(`/api/stereo/train/${taskId}/logs`);
+            const data = await res.json();
+            const logContainer = document.getElementById('stereoLogContainer');
+            logContainer.innerHTML = '';
+            document.getElementById('stereoProgressSection').classList.add('hidden');
+            data.logs.forEach(line => appendStereoLog(line));
+
+            const taskRes = await fetch(`/api/stereo/train/${taskId}/logs?offset=0`);
+            // Check if running via task list data
+            const tasksRes = await fetch('/api/stereo/train/tasks');
+            const tasks = await tasksRes.json();
+            const task = tasks.tasks.find(t => t.id === taskId);
+            if (task && task.status === 'running') {
+                connectStereoLogStream(taskId);
+                document.getElementById('btnStereoStop').disabled = false;
+                updateStatus('running', '训练中...');
+            } else if (task) {
+                document.getElementById('btnStereoStop').disabled = true;
+                updateStatus(task.status, getStatusText(task.status));
+            }
+        }
+
+        // 初始化
+        loadStereoEnvironments();
+        loadStereoConfigs();
+        init();
+    </script>
+</body>
+</html>
